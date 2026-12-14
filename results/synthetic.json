@@ -1,0 +1,43 @@
+{
+  "config": {
+    "csv": "runs\\sample\\synthetic.csv",
+    "weights": "runs\\toy-fit\\best.pth",
+    "out": "runs\\toy-evaluation",
+    "mode": "both",
+    "size": 64,
+    "stride": null,
+    "threshold": 0.35,
+    "small_area": 256,
+    "split": "runs\\toy-fit\\split.json",
+    "submit": false,
+    "previews": 3
+  },
+  "stride": 48,
+  "images": 2,
+  "scores": {
+    "resize": {
+      "dice": 0.9117065787228797,
+      "iou": 0.837878067912688,
+      "boundary_iou": 0.44947526236881563,
+      "images": 2,
+      "small_count": 4,
+      "empty_pairs": 0,
+      "dice_excluding_empty_pairs": 0.9117065787228797,
+      "small_hit_rate": 0.25,
+      "p50_ms": 46.12364999775309,
+      "p95_ms": 62.90185499674408
+    },
+    "tile": {
+      "dice": 0.959909535170347,
+      "iou": 0.9229097285612067,
+      "boundary_iou": 0.7223973512559725,
+      "images": 2,
+      "small_count": 4,
+      "empty_pairs": 0,
+      "dice_excluding_empty_pairs": 0.959909535170347,
+      "small_hit_rate": 0.5,
+      "p50_ms": 122.23710000398569,
+      "p95_ms": 131.48352000280283
+    }
+  }
+}

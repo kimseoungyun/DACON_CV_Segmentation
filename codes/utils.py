@@ -1,34 +1,73 @@
+"""Row-major masks, with 1-based start positions as in the original submission."""
+import cv2
 import numpy as np
-import torch
 
-# RLE 디코딩 함수
-def rle_decode(mask_rle, shape):
-    if isinstance(mask_rle, float) :
-        return np.zeros(shape[0]*shape[1], dtype=np.int8).reshape(shape)
-    s = mask_rle.split()
-    starts, lengths = [np.asarray(x, dtype=int) for x in (s[0:][::2], s[1:][::2])]
-    starts -= 1
-    ends = starts + lengths
-    img = np.zeros(shape[0]*shape[1], dtype=np.uint8)
-    for lo, hi in zip(starts, ends):
-        img[lo:hi] = 1
-    return img.reshape(shape)
 
-# RLE 인코딩 함수
+def rle_decode(text, shape):
+    result = np.zeros(int(np.prod(shape)), np.uint8)
+    if text is None or str(text).strip().lower() in {"", "nan", "-1"}:
+        return result.reshape(shape)
+    fields = list(map(int, str(text).split()))
+    if len(fields) % 2:
+        raise ValueError("RLE requires start-length pairs")
+    end = 0
+    for start, length in zip(fields[::2], fields[1::2]):
+        start -= 1
+        if start < end or length < 1 or start + length > result.size:
+            raise ValueError("Invalid or overlapping RLE run")
+        end = start + length
+        result[start:end] = 1
+    return result.reshape(shape)
+
+
 def rle_encode(mask):
-    pixels = mask.flatten()
-    pixels = np.concatenate([[0], pixels, [0]])
-    runs = np.where(pixels[1:] != pixels[:-1])[0] + 1
-    runs[1::2] -= runs[::2]
-    return ' '.join(str(x) for x in runs)
+    flat = np.asarray(mask, dtype=bool).ravel()
+    changes = np.flatnonzero(np.diff(np.r_[False, flat, False])) + 1
+    changes[1::2] -= changes[::2]
+    return " ".join(map(str, changes)) or "-1"
 
-def dice(y_true, y_pred, epsilon=1e-7):
-    y_true_flat = y_true  # 2차원 행렬을 1차원으로 변환
-    y_pred_flat = y_pred  # 2차원 행렬을 1차원으로 변환
 
-    intersection = torch.sum(y_true_flat * y_pred_flat)  # 1이 겹치는 개수의 합
-    union = torch.sum(y_true_flat) + torch.sum(y_pred_flat) + epsilon  # 정답 행렬의 1의 개수 + 예측 행렬의 1의 개수 + 입실론
+def binary(probability, threshold):
+    if not 0 <= threshold <= 1 or not np.isfinite(probability).all():
+        raise ValueError("Invalid threshold or nonfinite output")
+    return np.asarray(probability) >= threshold
 
-    dice = (2 * intersection + epsilon) / union  # Dice 계수 계산
 
-    return dice
+def boundary(mask, radius=2):
+    mask = np.asarray(mask, dtype=np.uint8)
+    core = cv2.erode(mask, np.ones((3, 3), np.uint8), iterations=radius,
+                     borderType=cv2.BORDER_CONSTANT, borderValue=0)
+    return (mask - core).astype(bool)
+
+
+def metrics(truth, pred, small_area=256):
+    """Per-image scores and pixel coverage of small connected components."""
+    truth, pred = np.asarray(truth, bool), np.asarray(pred, bool)
+    if truth.shape != pred.shape or truth.ndim != 2:
+        raise ValueError("Expected matching H x W masks")
+    def ratio(a, b):
+        return float(a / b) if b else 1.0
+    bp, bt = boundary(pred), boundary(truth)
+    n, labels, stats, _ = cv2.connectedComponentsWithStats(truth.astype(np.uint8), connectivity=8)
+    small = stats[:, cv2.CC_STAT_AREA] <= small_area
+    small[0] = False
+    counts = np.bincount(labels[pred], minlength=n)
+    area = stats[:, cv2.CC_STAT_AREA]
+    return dict(dice=ratio(2 * (truth & pred).sum(), truth.sum() + pred.sum()),
+                iou=ratio((truth & pred).sum(), (truth | pred).sum()),
+                boundary_iou=ratio((bp & bt).sum(), (bp | bt).sum()),
+                empty_pair=not (truth.any() or pred.any()),
+                small_count=int(small.sum()),
+                small_hit=int((small & (counts >= area * .5)).sum()))
+
+
+def summarize(rows):
+    if not rows:
+        raise ValueError("Empty validation set")
+    out = {k: float(np.mean([r[k] for r in rows])) for k in ("dice", "iou", "boundary_iou")}
+    n = sum(r["small_count"] for r in rows)
+    nonempty = [r["dice"] for r in rows if not r["empty_pair"]]
+    out.update(images=len(rows), small_count=n, empty_pairs=len(rows)-len(nonempty),
+               dice_excluding_empty_pairs=float(np.mean(nonempty)) if nonempty else None,
+               small_hit_rate=sum(r["small_hit"] for r in rows)/n if n else None)
+    return out

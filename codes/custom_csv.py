@@ -1,14 +1,36 @@
-import pandas as pd
+"""Audit a local CSV without rewriting it or importing training modules."""
+import argparse
+import hashlib
+import json
+from pathlib import Path
+import numpy as np
+from .custom_dataset import load, records
 
-def change_column_value(path):
-    df = pd.read_csv('./data/test.csv')  # 데이터프레임을 './data.csv' 파일에서 읽어옴
-    df['img_path'] = path + df['img_path'].apply(lambda x: x[1:])  # 해당 컬럼의 값을 변경하여 업데이트
-    df.to_csv('./data/test.csv', index=False)  # 업데이트된 데이터프레임을 './data/data.csv' 파일에 저장
-#change_column_value('./data')  
 
-def train_change_column_value(path):
-    df = pd.read_csv('./data/train.csv')  # 데이터프레임을 './data.csv' 파일에서 읽어옴
-    df['img_path'] = path + df['img_path'].apply(lambda x: x[1:])  # 해당 컬럼의 값을 변경하여 업데이트
-    df.to_csv('./data/train.csv', index=False)  # 업데이트된 데이터프레임을 './data/data.csv' 파일에 저장
+def audit(rows):
+    seen = {}
+    duplicates = []
+    shapes = set()
+    empty = 0
+    foreground = pixels = 0
+    for row in rows:
+        image, mask = load(row)
+        digest = hashlib.sha256(image.tobytes()).hexdigest()
+        if digest in seen:
+            duplicates.append([seen[digest], row[0]])
+        seen[digest] = row[0]
+        shapes.add(mask.shape)
+        empty += int(not mask.any())
+        pixels += mask.size
+        foreground += int(mask.sum())
+    return {"images": len(rows), "empty_masks": empty, "shapes": sorted(shapes),
+            "positive_fraction": foreground / pixels, "duplicate_pairs": duplicates}
 
-train_change_column_value('./data') 
+
+if __name__ == "__main__":
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--csv", type=Path, required=True)
+    result = audit(records(parser.parse_args().csv))
+    print(json.dumps(result, indent=2))
+    if result["duplicate_pairs"]:
+        raise SystemExit("Resolve duplicate images or group them before training.")
