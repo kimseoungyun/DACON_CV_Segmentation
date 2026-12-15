@@ -1,119 +1,88 @@
-import os
-import cv2
-import pandas as pd
-import numpy as np
+import csv
+from pathlib import Path
 import random
 
+import cv2
+import numpy as np
 import torch
-import torch.nn as nn
-from torch.utils.data import Dataset, DataLoader
-from torchvision import transforms
+from torch.utils.data import Dataset
 
-import albumentations as A
-from albumentations.pytorch import ToTensorV2
-import math
-from PIL import Image
+from .cutmix import cutmix
+from .utils import rle_decode
 
-from utils import rle_decode, rle_encode
-from cutmix import *
+
+def records(csv_path, labeled=True):
+    path = Path(csv_path)
+    rows = []
+    ids, files = set(), set()
+    with path.open(encoding="utf-8-sig", newline="") as stream:
+        reader = csv.DictReader(stream)
+        required = {"img_id", "img_path"} | ({"mask_rle"} if labeled else set())
+        if not required.issubset(reader.fieldnames or []):
+            raise ValueError(f"CSV must contain {sorted(required)}")
+        for row in reader:
+            name = row["img_id"]
+            image = (path.parent / row["img_path"]).resolve()
+            if not image.exists() and Path(row["img_path"]).parts[:1] == (path.parent.name,):
+                image = (path.parent.parent / row["img_path"]).resolve()
+            if not name or name in ids or image in files:
+                raise ValueError(f"Duplicate or empty sample: {name}")
+            if not image.is_file():
+                raise FileNotFoundError(image)
+            ids.add(name)
+            files.add(image)
+            rows.append((name, image, row.get("mask_rle")))
+    if not rows:
+        raise ValueError("Empty CSV")
+    return rows
+
+
+def load(row):
+    key, path, rle = row
+    bgr = cv2.imdecode(np.fromfile(path, np.uint8), cv2.IMREAD_COLOR)
+    if bgr is None:
+        raise ValueError(f"Invalid image: {key}")
+    return cv2.cvtColor(bgr, cv2.COLOR_BGR2RGB), rle_decode(rle, bgr.shape[:2])
+
+
+def tensor(image):
+    x = image.astype(np.float32) / 255.
+    x -= np.array([.485, .456, .406], np.float32)
+    x /= np.array([.229, .224, .225], np.float32)
+    return torch.from_numpy(x).permute(2, 0, 1).contiguous()
+
 
 class SatelliteDataset(Dataset):
-    def __init__(self, csv_file, transform=None, infer=False):
-        self.data = pd.read_csv(csv_file)
-        self.transform = transform
-        self.infer = infer
-        
-        self.crop_coords = []
-
-        self.re_size = 224
-        self.original_size = 1024
-        num = math.ceil(self.original_size/self.re_size)
-        x_coord = 0
-        y_coord = 0
-        for y in range(num):
-            if y==num-1:
-                y_coord -= 96
-            x_coord = 0
-            for x in range(num):
-                if x==num-1:
-                    x_coord -= 96
-                self.crop_coords.append((x_coord, y_coord, x_coord + self.re_size, y_coord + self.re_size))
-                x_coord += self.re_size
-            y_coord += self.re_size
+    def __init__(self, rows, size=224, training=False, mix=0.0, seed=1):
+        if (not training and mix) or not 0 <= mix <= 1:
+            raise ValueError("CutMix is restricted to training")
+        self.rows, self.size, self.training = rows, size, training
+        self.rng, self.mix = random.Random(seed), mix
 
     def __len__(self):
-        return len(self.data)
+        return len(self.rows)
 
-    def __getitem__(self, idx):
-        
-        if isinstance(idx,slice): # 슬라이싱 처리는 현재 모델인 UNet_resnet34_cutmix_original_loss_SWA_th0.35에서는 안쓰이고 있다
-            df_slice = pd.DataFrame(columns=['img_id','img_path','mask_rle'])
-            # if idx.start == None:
-            #     slice_type = 'train'
-            #     start_idx = 0
-            #     stop_idx = idx.stop
-            # else :
-            #     slice_type = 'val'
-            #     start_idx = idx.start
-            #     stop_idx = self.__len__()
-                
-            if idx.start == None:
-                slice_type = 'one'
-                start_idx = 0
-                stop_idx = idx.stop
-            elif idx.stop == None :
-                slice_type = 'three'
-                start_idx = idx.start
-                stop_idx = self.__len__()
-            else :
-                slice_type = 'two'
-                start_idx = idx.start
-                stop_idx = idx.stop
-            
-            for each_idx in range(start_idx, stop_idx):
-                each_img_path = self.data.iloc[each_idx]
-                # each_mask_rle = each_img_path['mask_rle'] if not (slice_type=='val' and each_img_path['mask_rle'] =='') else -1
-                # df_slice.loc[each_idx-start_idx] = [each_img_path['img_id'], each_img_path['img_path'], each_mask_rle]
-                
-            slice_path = './data/train_'+slice_type+'.csv'
-            df_slice.to_csv(slice_path, index=False)
-            return SatelliteDataset(slice_path, transform=self.transform, infer=self.infer)
-        
-        img_path = self.data.iloc[idx, 1]
-        image = cv2.imread(img_path)
-        image = cv2.cvtColor(image, cv2.COLOR_BGR2RGB)
-        
-        if self.infer:
-            if self.transform:
-                image = self.transform(image=image)['image']
-            return image
-
-        mask_rle = self.data.iloc[idx, 2]
-        mask = rle_decode(mask_rle, (image.shape[0], image.shape[1]))
-
-        if self.transform:
-            #### cut&origin ####
-            # if random.random() >= 0.5:
-            if idx < self.__len__()/2:
-            ####################
-                img2_idx = random.randint(0, len(self.data)-1)
-                img2_path = self.data.iloc[img2_idx, 1]
-                mask2_rle = self.data.iloc[img2_idx, 2]
-                image2 = cv2.imread(img2_path)
-                image2 = cv2.cvtColor(image2, cv2.COLOR_BGR2RGB)
-                mask2 = rle_decode(mask2_rle, (image2.shape[0], image2.shape[1]))
-                image, mask = cutmix(image, image2, mask, mask2)
-                # cutmix_image = Image.fromarray(image)
-                # plt.subplot(1, 2, 1)
-                # plt.imshow(cutmix_image)
-                # plt.axis('off')
-                # plt.subplot(1, 2, 2)
-                # plt.imshow(mask, cmap='gray')
-                # plt.axis('off')
-                # plt.show()
-            augmented = self.transform(image=image, mask=mask)
-            image = augmented['image']
-            mask = augmented['mask']
-
+    def crop(self, i):
+        image, mask = load(self.rows[i])
+        h, w = mask.shape
+        s = self.size
+        y, x = self.rng.randint(0, max(0, h-s)), self.rng.randint(0, max(0, w-s))
+        image, mask = image[y:y+s, x:x+s], mask[y:y+s, x:x+s]
+        if mask.shape != (s, s):
+            image = cv2.resize(image, (s, s))
+            mask = cv2.resize(mask, (s, s), interpolation=cv2.INTER_NEAREST)
         return image, mask
-    
+
+    def __getitem__(self, i):
+        if self.training:
+            image, mask = self.crop(i)
+            if len(self) > 1 and self.rng.random() < self.mix:
+                other, target = self.crop((i + self.rng.randrange(1, len(self))) % len(self))
+                image, mask = cutmix(image, other, mask, target, self.rng)
+            if self.rng.random() < .5:
+                image, mask = image[:, ::-1], mask[:, ::-1]
+        else:
+            image, mask = load(self.rows[i])
+            image = cv2.resize(image, (self.size, self.size))
+            mask = cv2.resize(mask, (self.size, self.size), interpolation=cv2.INTER_NEAREST)
+        return tensor(image), torch.from_numpy(mask.copy()).float()[None]

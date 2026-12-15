@@ -7,7 +7,7 @@ from torchvision.models.segmentation import fcn_resnet101, deeplabv3_resnet101
 class DeepLabV3ResNet101(nn.Module):
     def __init__(self, num_classes, weights=None):
         super(DeepLabV3ResNet101, self).__init__()
-        self.model = deeplabv3_resnet101(pretrained=weights, progress=True)
+        self.model = deeplabv3_resnet101(weights=weights, weights_backbone=None, progress=True)
         self.model.classifier[-1] = nn.Conv2d(256, num_classes, kernel_size=1)
 
     def forward(self, x):
@@ -26,9 +26,9 @@ import torch.nn as nn
 from torchvision.models import resnet34
 
 class UNet_ResNet34(nn.Module):
-    def __init__(self, num_classes):
+    def __init__(self, num_classes, weights=None):
         super(UNet_ResNet34, self).__init__()
-        self.encoder = resnet34(weights="DEFAULT")
+        self.encoder = resnet34(weights=weights)
 
         # Use the encoder's layers as the first few layers for our model
         self.conv = nn.Sequential(self.encoder.conv1, self.encoder.bn1, self.encoder.relu)
@@ -226,7 +226,7 @@ from torchvision.models import resnet50
 class UNet_ResNet50(nn.Module):
     def __init__(self, num_classes):
         super(UNet_ResNet50, self).__init__()
-        self.encoder = resnet50(weights='DEFAULT')
+        self.encoder = resnet50(weights=None)
         
         # Use the encoder's layers as the first few layers for our model
         self.conv = nn.Sequential(self.encoder.conv1, self.encoder.bn1, self.encoder.relu, self.encoder.maxpool)
