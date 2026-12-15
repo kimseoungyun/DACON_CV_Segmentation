@@ -19,10 +19,15 @@ class IntelNPU(torch.nn.Module):
             graph.reshape({0: list(self.shape)})
         self.compiled = core.compile_model(graph, "NPU")
         self.devices = list(self.compiled.get_property("EXECUTION_DEVICES"))
+        if not self.devices or any(d.split(".")[0] != "NPU" for d in self.devices):
+            raise RuntimeError(f"Unexpected execution devices: {self.devices}")
         self.eval()
 
     def forward(self, x):
         if self.training or tuple(x.shape) != self.shape:
             raise ValueError(f"Expected inference with shape {self.shape}")
         logits = self.compiled([x.detach().cpu().contiguous().numpy()])[0]
-        return torch.from_numpy(logits.copy()).float()
+        result = torch.from_numpy(logits.copy()).float()
+        if not torch.isfinite(result).all():
+            raise FloatingPointError("Non-finite segmentation logits on NPU")
+        return result

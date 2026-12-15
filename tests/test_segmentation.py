@@ -88,3 +88,28 @@ class Masks(unittest.TestCase):
             y = load_model().eval()(torch.zeros(1,3,32,48))
         self.assertEqual(tuple(y.shape), (1,1,32,48))
         self.assertTrue(torch.isfinite(y).all())
+
+    def test_validation_ids(self):
+        from codes.inference import validation_rows
+        rows = [("a",), ("b",)]
+        self.assertEqual(validation_rows(rows, {"train": ["a"], "val": ["b"]}), rows[1:])
+        for val in ([], ["a"], ["b", "b"], ["absent"], "b", [None], [["b"]]):
+            with self.subTest(val=val), self.assertRaises(ValueError):
+                validation_rows(rows, {"train": ["a"], "val": val})
+
+    def test_pixel_comparison(self):
+        with tempfile.TemporaryDirectory() as d:
+            folder = Path(d) / "data"
+            create(folder)
+            rows = records(folder / "synthetic.csv")[:2]
+            a, b = (torch.nn.Conv2d(3, 1, 1) for _ in range(2))
+            for net, bias in [(a, -2.), (b, 2.)]:
+                torch.nn.init.zeros_(net.weight)
+                torch.nn.init.constant_(net.bias, bias)
+            scores = evaluate(a, rows, ["resize", "tile"], 32, 24, .5, 256,
+                              cpu_reference=b.eval())
+            for item in scores.values():
+                delta = item["cpu_comparison"]
+                self.assertGreater(delta["pixels"], 0)
+                self.assertEqual(delta["changed_pixels"], delta["pixels"])
+                self.assertGreater(delta["max_probability_delta"], .7)

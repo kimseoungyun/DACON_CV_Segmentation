@@ -54,7 +54,12 @@ python -m codes.inference --csv runs/sample/synthetic.csv --weights runs/toy-fit
 
 ```sh
 python -m pip install openvino
-python -m codes.inference --device npu --csv runs/sample/synthetic.csv --weights runs/toy-fit/best.pth --split runs/toy-fit/split.json --size 64 --mode both --out runs/comparison-npu
+python -m codes.inference --device npu --compare-cpu --csv runs/sample/synthetic.csv --weights runs/toy-fit/best.pth --split runs/toy-fit/split.json --size 64 --mode both --out runs/comparison-npu
 ```
 
-[실행 장치](codes/npu.py)는 `report.json`의 `execution_devices`에 기록됩니다. NPU를 사용할 수 없으면 오류로 알립니다. 장치별 수치 차이가 임계값 근처의 픽셀에 영향을 줄 수 있으므로 실제 데이터 적용 전에는 같은 가중치의 CPU 결과와 대조하세요.
+[실행 장치](codes/npu.py)는 `report.json`의 `execution_devices`에 기록됩니다. NPU를 사용할 수 없거나 다른 장치가 실행되거나 출력에 무한대·NaN이 포함되면 중단합니다. 장치별 수치 차이가 임계값 근처의 픽셀에 영향을 줄 수 있으므로 실제 데이터 적용 전에는 같은 가중치의 CPU 결과와 대조하세요.
+
+
+위 명령의 `--compare-cpu`는 같은 가중치와 임계값으로 CPU 마스크를 다시 계산합니다. `report.json`의 모드별 `cpu_comparison`과 `per_image.csv`에서 전체 픽셀 수, 판정이 달라진 픽셀 수, 확률 차이의 최댓값을 확인할 수 있습니다. CPU 대조 시간은 모델별 지연 시간 집계에서 제외합니다. 이 옵션은 NPU 평가용이며 제출 파일 생성과 함께 사용할 수 없습니다.
+
+로컬 합성 검증 두 장(S6, S8)의 예시에서 14,402픽셀 중 리사이즈는 1개, 타일은 2개의 판정이 달랐습니다. 입력 크기 64, 보폭 48, 임계값 0.35를 사용했습니다. 이 값은 장치 간 차이를 보여주며 실제 위성영상 분할 성능을 측정하지 않습니다.
