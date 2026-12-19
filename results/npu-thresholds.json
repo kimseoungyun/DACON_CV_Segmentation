@@ -1,0 +1,218 @@
+[
+  {
+    "sample": "S6",
+    "mode": "tile",
+    "threshold": 0.25,
+    "total": 7029,
+    "positive_cpu": 1156,
+    "positive_npu": 1156,
+    "changed": 0
+  },
+  {
+    "sample": "S6",
+    "mode": "tile",
+    "threshold": 0.35,
+    "total": 7029,
+    "positive_cpu": 1071,
+    "positive_npu": 1072,
+    "changed": 1
+  },
+  {
+    "sample": "S6",
+    "mode": "tile",
+    "threshold": 0.45,
+    "total": 7029,
+    "positive_cpu": 1034,
+    "positive_npu": 1034,
+    "changed": 0
+  },
+  {
+    "sample": "S6",
+    "mode": "tile",
+    "threshold": 0.5,
+    "total": 7029,
+    "positive_cpu": 1003,
+    "positive_npu": 1003,
+    "changed": 0
+  },
+  {
+    "sample": "S6",
+    "mode": "tile",
+    "threshold": 0.6,
+    "total": 7029,
+    "positive_cpu": 906,
+    "positive_npu": 906,
+    "changed": 0
+  },
+  {
+    "sample": "S6",
+    "mode": "tile",
+    "threshold": 0.75,
+    "total": 7029,
+    "positive_cpu": 0,
+    "positive_npu": 0,
+    "changed": 0
+  },
+  {
+    "sample": "S6",
+    "mode": "resize",
+    "threshold": 0.25,
+    "total": 7029,
+    "positive_cpu": 1107,
+    "positive_npu": 1107,
+    "changed": 0
+  },
+  {
+    "sample": "S6",
+    "mode": "resize",
+    "threshold": 0.35,
+    "total": 7029,
+    "positive_cpu": 1018,
+    "positive_npu": 1018,
+    "changed": 0
+  },
+  {
+    "sample": "S6",
+    "mode": "resize",
+    "threshold": 0.45,
+    "total": 7029,
+    "positive_cpu": 942,
+    "positive_npu": 942,
+    "changed": 0
+  },
+  {
+    "sample": "S6",
+    "mode": "resize",
+    "threshold": 0.5,
+    "total": 7029,
+    "positive_cpu": 897,
+    "positive_npu": 897,
+    "changed": 0
+  },
+  {
+    "sample": "S6",
+    "mode": "resize",
+    "threshold": 0.6,
+    "total": 7029,
+    "positive_cpu": 784,
+    "positive_npu": 784,
+    "changed": 0
+  },
+  {
+    "sample": "S6",
+    "mode": "resize",
+    "threshold": 0.75,
+    "total": 7029,
+    "positive_cpu": 0,
+    "positive_npu": 0,
+    "changed": 0
+  },
+  {
+    "sample": "S8",
+    "mode": "tile",
+    "threshold": 0.25,
+    "total": 7373,
+    "positive_cpu": 1164,
+    "positive_npu": 1164,
+    "changed": 0
+  },
+  {
+    "sample": "S8",
+    "mode": "tile",
+    "threshold": 0.35,
+    "total": 7373,
+    "positive_cpu": 1068,
+    "positive_npu": 1067,
+    "changed": 1
+  },
+  {
+    "sample": "S8",
+    "mode": "tile",
+    "threshold": 0.45,
+    "total": 7373,
+    "positive_cpu": 1042,
+    "positive_npu": 1042,
+    "changed": 0
+  },
+  {
+    "sample": "S8",
+    "mode": "tile",
+    "threshold": 0.5,
+    "total": 7373,
+    "positive_cpu": 1018,
+    "positive_npu": 1018,
+    "changed": 0
+  },
+  {
+    "sample": "S8",
+    "mode": "tile",
+    "threshold": 0.6,
+    "total": 7373,
+    "positive_cpu": 903,
+    "positive_npu": 903,
+    "changed": 0
+  },
+  {
+    "sample": "S8",
+    "mode": "tile",
+    "threshold": 0.75,
+    "total": 7373,
+    "positive_cpu": 0,
+    "positive_npu": 0,
+    "changed": 0
+  },
+  {
+    "sample": "S8",
+    "mode": "resize",
+    "threshold": 0.25,
+    "total": 7373,
+    "positive_cpu": 1035,
+    "positive_npu": 1035,
+    "changed": 0
+  },
+  {
+    "sample": "S8",
+    "mode": "resize",
+    "threshold": 0.35,
+    "total": 7373,
+    "positive_cpu": 939,
+    "positive_npu": 938,
+    "changed": 1
+  },
+  {
+    "sample": "S8",
+    "mode": "resize",
+    "threshold": 0.45,
+    "total": 7373,
+    "positive_cpu": 873,
+    "positive_npu": 873,
+    "changed": 0
+  },
+  {
+    "sample": "S8",
+    "mode": "resize",
+    "threshold": 0.5,
+    "total": 7373,
+    "positive_cpu": 825,
+    "positive_npu": 825,
+    "changed": 0
+  },
+  {
+    "sample": "S8",
+    "mode": "resize",
+    "threshold": 0.6,
+    "total": 7373,
+    "positive_cpu": 740,
+    "positive_npu": 740,
+    "changed": 0
+  },
+  {
+    "sample": "S8",
+    "mode": "resize",
+    "threshold": 0.75,
+    "total": 7373,
+    "positive_cpu": 0,
+    "positive_npu": 0,
+    "changed": 0
+  }
+]
