@@ -47,29 +47,3 @@ python -m codes.inference --csv runs/sample/synthetic.csv --weights runs/toy-fit
 ```
 
 결과 폴더에 `per_image.csv`, `report.json`, 오류 영역을 표시한 PNG가 생성됩니다. 재실행할 때는 새 출력 폴더를 지정합니다. 실제 데이터의 장면별 분할과 제출 파일 점검은 [실행 가이드](CPU_EXPERIMENT.md)를 참고하세요.
-
-### 선택 사항 · Intel NPU 추론
-
-기본 실행 장치는 CPU입니다. Intel NPU 드라이버와 [OpenVINO](https://docs.openvino.ai/2026/openvino-workflow/running-inference/inference-devices-and-modes/npu-device.html)가 있는 환경에서는 추론 명령에 `--device npu`를 추가할 수 있습니다. 학습과 타일 결합은 CPU에서 실행합니다.
-
-```sh
-python -m pip install openvino
-python -m codes.inference --device npu --compare-cpu --csv runs/sample/synthetic.csv --weights runs/toy-fit/best.pth --split runs/toy-fit/split.json --size 64 --mode both --out runs/comparison-npu
-```
-
-[실행 장치](codes/npu.py)는 `report.json`의 `execution_devices`에 기록됩니다. NPU를 사용할 수 없거나 다른 장치가 실행되거나 출력에 무한대·NaN이 포함되면 중단합니다. 장치별 수치 차이가 임계값 근처의 픽셀에 영향을 줄 수 있으므로 실제 데이터 적용 전에는 같은 가중치의 CPU 결과와 대조하세요.
-
-
-위 명령의 `--compare-cpu`는 같은 가중치와 임계값으로 CPU 마스크를 다시 계산합니다. `report.json`의 모드별 `cpu_comparison`과 `per_image.csv`에서 전체 픽셀 수, 판정이 달라진 픽셀 수, 확률 차이의 최댓값을 확인할 수 있습니다. CPU 대조 시간은 모델별 지연 시간 집계에서 제외합니다. 이 옵션은 NPU 평가용이며 제출 파일 생성과 함께 사용할 수 없습니다.
-
-#### 임계값을 바꾸면 판정 차이가 얼마나 남을까?
-
-같은 합성 검증 이미지 S6·S8과 소형 체크포인트를 사용했습니다. 두 장의 총 14,402픽셀에서 CPU와 Intel AI Boost NPU의 이진 판정이 달랐던 픽셀을 셌습니다. 입력 크기는 64, 타일 보폭은 48입니다.
-
-| 임계값 | 전체 축소 | 중첩 타일 |
-|---|---:|---:|
-| 0.25 | 0 | 0 |
-| 0.35 | 1 | 2 |
-| 0.45, 0.50, 0.60, 0.75 각각 | 0 | 0 |
-
-위 비교 명령에 `--threshold 0.35`처럼 임계값을 지정하고 매번 새 `--out` 경로를 사용하면 각 조건을 재검사할 수 있습니다. [이미지별 측정값](results/npu-thresholds.json)에는 장치별 양성 픽셀 수도 포함했습니다. 일치율은 장치 간 수치 차이를 보여줍니다. 실제 분할 임계값은 별도 검증 영상의 정답 마스크로 선택해야 합니다.
